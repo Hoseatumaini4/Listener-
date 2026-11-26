@@ -1,0 +1,17 @@
+{
+  "name": "listennote-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Listen deeply. Understand intelligently. Keep what matters.",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "dev": "node scripts/dev-server.js",
+    "check": "node scripts/check-env.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "docx": "9.8.1",
+    "pdf-lib": "1.17.1"
+  }
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ListenNote AI</title>
+  <meta name="description" content="Listen deeply. Understand intelligently. Keep what matters.">
+  <meta name="theme-color" content="#0b1f3a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ListenNote">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/"><img src="/icons/icon.svg" alt="" width="30" height="30"><span>ListenNote AI</span></a>
+    <nav id="nav"></nav>
+    <span id="net" class="pill" role="status"></span>
+  </header>
+  <main id="view" tabindex="-1"></main>
+  <div id="toast" class="toast" role="alert" hidden></div>
+  <noscript>ListenNote AI needs JavaScript.</noscript>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
