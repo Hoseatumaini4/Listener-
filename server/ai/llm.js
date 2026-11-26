@@ -1,5 +1,6 @@
 // Language-model provider interface: completeJson() -> { data, usage }.
 import { HttpError } from '../http.js';
+import { geminiComplete } from './gemini.js';
 
 export async function providerError(res, label) {
   const detail = (await res.text().catch(() => '')).slice(0, 400);
@@ -25,6 +26,10 @@ export function parseJsonReply(text) {
 
 export async function completeJson(config, { system, user }, fetchImpl = fetch) {
   const c = config.llm;
+  if (c.provider === 'gemini') {
+    const reply = await geminiComplete(c, { system, user }, providerError, fetchImpl);
+    return { data: parseJsonReply(reply.text), usage: reply.usage };
+  }
   const anthropic = c.provider === 'anthropic';
   const url = anthropic
     ? `${c.baseUrl || 'https://api.anthropic.com/v1'}/messages`

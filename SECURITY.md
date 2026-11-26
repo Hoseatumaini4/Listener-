@@ -15,6 +15,8 @@
 - A consent confirmation is required for each new session.
 
 ## Be aware
+- **Gemini free tier:** Google's pricing page says this data is used to improve its products. Use a paid
+  tier for private recordings.
 - Audio goes to your speech provider; transcripts and notes go to your language-model provider.
   **This app does not control their retention or training use.** Read their terms and settings.
   The app itself does not use recordings to train any model.

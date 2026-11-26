@@ -32,7 +32,7 @@ supporting_ideas, explanation, entities, numerical_facts, references, importance
 Extracted entities are in `sessions.notes`; the final document is in `sessions.document`.
 
 **Changing AI provider:** edit environment variables. Any OpenAI-compatible speech and chat API works;
-Anthropic is supported for the language model. Another API style needs one function in `server/ai/stt.js` or `llm.js`.
+Google Gemini is supported for both, and Anthropic for the language model. Another API style needs one function in `server/ai/stt.js` or `llm.js`.
 
 ## Differences from the original specification
 - **Plain JavaScript and CSS, not Next.js/React/TypeScript/Tailwind/Lucide.** Those packages could not be

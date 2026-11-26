@@ -39,6 +39,21 @@ about 8 hours of audio/day; `gpt-oss-120b` 8,000 tokens/min and 200,000 tokens/d
 limit is the tight one. Our unmeasured estimate is that it covers only about **one hour of talk per day**.
 For long events, use a paid plan. If a limit is reached, notes are delayed; try again later.
 
+**Google Gemini** (not tested against the live service). Create a key at https://aistudio.google.com/apikey:
+
+    STT_PROVIDER=gemini
+    STT_API_KEY=your-gemini-key
+    STT_MODEL=gemini-3.1-flash-lite
+    LLM_PROVIDER=gemini
+    LLM_API_KEY=your-gemini-key
+    LLM_MODEL=gemini-3.1-flash-lite
+    LLM_MAX_OUTPUT_TOKENS=8000
+
+Base URLs are ignored. **Privacy:** Google's pricing page says free-tier data is used to improve its
+products; paid-tier data is not. Do not use the free tier for private or sensitive recordings, or without
+the agreement of the people recorded. Check your request limits in AI Studio: this app sends about two
+speech requests per minute, plus note requests.
+
 **Alternatives** (not tested against the live services):
 - OpenAI: base URLs `https://api.openai.com/v1`, `STT_MODEL=gpt-transcribe`, `LLM_MODEL=gpt-6.1-terra`.
   (`whisper-1` and `gpt-4o-transcribe` are scheduled to shut down in February 2027.)

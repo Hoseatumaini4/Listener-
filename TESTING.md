@@ -15,6 +15,11 @@ Run `npm test` (no internet or keys needed). Optional database test on an **empt
   The one later change (a `reasoning_effort` setting sent to gpt-oss models) was covered only by re-running `npm test`.
 - PDF and Word exports from the first run were rendered and inspected (Word through LibreOffice).
 
+## Added later: Google Gemini support
+5 more tests (26 in total) check the requests and reply handling with simulated replies. **No request has
+been sent to the real Gemini service**, and the browser test was not repeated with it. Recordings from each
+phone type (Android WebM, iPhone MP4 sent as M4A) must be tried for real.
+
 ## NOT verified
 - A real Supabase project, Vercel deployment, or any real speech or language model.
 - **Quality of the notes with real speech**, including whether meaning is rebuilt rather than copied,

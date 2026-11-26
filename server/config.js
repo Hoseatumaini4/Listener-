@@ -9,7 +9,7 @@ export function getConfig(env = process.env) {
     supabaseUrl: url(env.SUPABASE_URL),
     supabaseKey: trim(env.SUPABASE_PUBLISHABLE_KEY),
     allowedEmails: trim(env.ALLOWED_EMAILS).toLowerCase().split(',').map((s) => s.trim()).filter(Boolean),
-    stt: { baseUrl: url(env.STT_BASE_URL), key: trim(env.STT_API_KEY), model: trim(env.STT_MODEL) },
+    stt: { provider: trim(env.STT_PROVIDER) || 'openai', baseUrl: url(env.STT_BASE_URL), key: trim(env.STT_API_KEY), model: trim(env.STT_MODEL) },
     llm: {
       provider: trim(env.LLM_PROVIDER) || 'openai',
       baseUrl: url(env.LLM_BASE_URL),
@@ -30,13 +30,14 @@ export function missingSettings(c) {
     SUPABASE_URL: c.supabaseUrl,
     SUPABASE_PUBLISHABLE_KEY: c.supabaseKey,
     ALLOWED_EMAILS: c.allowedEmails.length,
-    STT_BASE_URL: c.stt.baseUrl,
     STT_API_KEY: c.stt.key,
     STT_MODEL: c.stt.model,
     LLM_API_KEY: c.llm.key,
     LLM_MODEL: c.llm.model,
   };
-  if (c.llm.provider !== 'anthropic') need.LLM_BASE_URL = c.llm.baseUrl;
+  // Gemini and Anthropic have built-in addresses.
+  if (c.stt.provider !== 'gemini') need.STT_BASE_URL = c.stt.baseUrl;
+  if (!['anthropic', 'gemini'].includes(c.llm.provider)) need.LLM_BASE_URL = c.llm.baseUrl;
   return Object.keys(need).filter((k) => !need[k]);
 }
 

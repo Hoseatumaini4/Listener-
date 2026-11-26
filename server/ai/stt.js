@@ -1,11 +1,13 @@
 // Speech-to-text provider interface: transcribe() -> { text }.
 // Works with any OpenAI-compatible endpoint. Add another provider here.
 import { providerError } from './llm.js';
+import { geminiTranscribe } from './gemini.js';
 
 const EXT = { 'audio/webm': 'webm', 'audio/mp4': 'mp4', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/mpeg': 'mp3', 'audio/x-m4a': 'm4a', 'audio/aac': 'm4a' };
 export const audioExtension = (type) => EXT[String(type).split(';')[0].trim().toLowerCase()];
 
 export async function transcribe(config, { audio, contentType, language, hint }, fetchImpl = fetch) {
+  if (config.stt.provider === 'gemini') return geminiTranscribe(config.stt, { audio, contentType, language }, providerError, fetchImpl);
   const { baseUrl, key, model } = config.stt;
   const type = contentType.split(';')[0].trim();
   const form = new FormData();
