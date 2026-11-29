@@ -9,7 +9,7 @@ import { exportDocument, FORMATS } from './export/index.js';
 
 const MAX_AUDIO = 4_000_000; // below Vercel's 4.5 MB request limit
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LIST_COLUMNS = 'id,title,category,language,speaker,status,duration_seconds,created_at,updated_at';
+const LIST_COLUMNS = 'id,title,category,language,output_language,speaker,status,duration_seconds,created_at,updated_at';
 
 const text = (v, name, max, required = false) => {
   if (v === undefined || v === null) v = '';
@@ -31,11 +31,14 @@ const language = (v) => {
   return v;
 };
 
+const outputLanguage = (v) => { if (!['en', 'sw'].includes(v || 'en')) throw new HttpError(400, 'Choose English or Swahili for the summary.'); return v || 'en'; };
+
 export function validDocument(doc) {
   if (!doc || !Array.isArray(doc.sections) || doc.sections.length > 60) throw new HttpError(400, 'Invalid document.');
   return {
     speaker: text(doc.speaker, 'speaker', 200),
     generated_at: text(doc.generated_at, 'date', 40),
+    ...(doc.timeline ? { timeline: doc.timeline } : {}),
     sections: doc.sections.map((s, i) => ({
       id: text(s?.id, 'section id', 40) || `s${i}`,
       heading: text(s?.heading, 'heading', 200, true),
@@ -109,7 +112,7 @@ export async function handle(req, res, env = process.env) {
       }
       if (method === 'POST') {
         const b = await readJson(req);
-        const row = { user_id: user.id, title: text(b.title, 'title', 200, true), category: category(b.category), language: language(b.language), speaker: text(b.speaker, 'speaker', 200) };
+        const row = { user_id: user.id, title: text(b.title, 'title', 200, true), category: category(b.category), language: language(b.language), output_language: outputLanguage(b.output_language), speaker: text(b.speaker, 'speaker', 200) };
         row.search_text = searchText(row, null, null);
         const [created] = await db.insert('sessions', row);
         return sendJson(res, 201, created);
@@ -132,8 +135,9 @@ export async function handle(req, res, env = process.env) {
         if (b.title !== undefined) patch.title = text(b.title, 'title', 200, true);
         if (b.category !== undefined) patch.category = category(b.category);
         if (b.speaker !== undefined) patch.speaker = text(b.speaker, 'speaker', 200);
-        if (b.duration_seconds !== undefined) patch.duration_seconds = Math.max(session.duration_seconds, integer(b.duration_seconds, 'duration', 0, 172800));
-        if (b.document !== undefined) patch.document = validDocument(b.document);
+        if (b.duration_seconds !== undefined) patch.duration_seconds = Math.max(session.duration_seconds, integer(b.duration_seconds, 'duration', 0, 7200));
+        if (b.clear_document === true) patch.document = null;
+        else if (b.document !== undefined) patch.document = validDocument(b.document);
         if (b.status === 'recording') patch.status = 'recording';
         const next = { ...session, ...patch };
         patch.search_text = searchText(next, next.notes, next.document);
@@ -152,7 +156,7 @@ export async function handle(req, res, env = process.env) {
         const contentType = req.headers['content-type'] || '';
         if (!audioExtension(contentType)) throw new HttpError(415, 'Unsupported audio format.');
         const seq = integer(url.searchParams.get('seq'), 'seq', 0, 99999);
-        const startedMs = integer(url.searchParams.get('startedMs'), 'startedMs', 0, 172_800_000);
+        const startedMs = integer(url.searchParams.get('startedMs'), 'startedMs', 0, 7_200_000);
         const durationMs = integer(url.searchParams.get('durationMs'), 'durationMs', 0, 120_000);
         const audio = await readBody(req, MAX_AUDIO);
         if (audio.length < 100) throw new HttpError(400, 'The audio piece is empty.');
@@ -169,8 +173,22 @@ export async function handle(req, res, env = process.env) {
       }
       if (action === 'export' && method === 'GET') {
         const format = url.searchParams.get('format');
-        if (!Object.hasOwn(FORMATS, format)) throw new HttpError(400, 'Choose pdf, docx, md or txt.');
-        if (!session.document) throw new HttpError(409, 'Finish the session before exporting.');
+        if (format === 'transcript') {
+          const segments = await allSegments(db, id);
+          const body = segments.map((s) => {
+            const n = Math.floor(Number(s.started_ms || 0) / 1000);
+            const time = `${String(Math.floor(n / 3600)).padStart(2, '0')}:${String(Math.floor(n % 3600 / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+            return `[${time}]\n${s.transcript || '(no speech recognised)'}`;
+          }).join('\n\n');
+          const safe = session.title.normalize('NFKD').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'transcript';
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          res.setHeader('Content-Disposition', `attachment; filename="${safe}-transcript.txt"`);
+          res.setHeader('Cache-Control', 'no-store');
+          return res.end(`\uFEFF${session.title}\\r\n\\r\n${body}`);
+        }
+        if (!Object.hasOwn(FORMATS, format)) throw new HttpError(400, 'Choose pdf, docx, md, txt or transcript.');
+        if (!session.document || session.status !== 'completed') throw new HttpError(409, 'Finish the session before exporting this document.');
         const file = await exportDocument(format, session);
         if (file.body.length > 4_400_000) throw new HttpError(413, 'This export is too large for one download.');
         res.statusCode = 200;

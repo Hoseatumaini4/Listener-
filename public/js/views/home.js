@@ -105,18 +105,19 @@ export async function newSession({ root, go }) {
   const title = h('input', { required: true, maxlength: '200', value: `Session ${new Date().toLocaleDateString()}` });
   const cat = select(CATEGORIES, 'lecture');
   const lang = select(LANGUAGES, prefs.default_language);
+  const outputLang = select([['en', 'English'], ['sw', 'Kiswahili']], 'en');
   const speaker = h('input', { maxlength: '200', placeholder: 'Optional' });
   const consent = h('input', { type: 'checkbox', required: true });
-  root.append(h('h1', {}, 'New listening session'),
+  root.append(h('h1', {}, 'New listening session'), h('p', { class: 'muted' }, 'Record up to 2 hours. Choose the language you speak and the language you want your final notes in.'),
     h('form', { class: 'card', onsubmit: busy(async () => {
       // Ask for the microphone first, so a refusal does not leave an empty session.
       try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); }
       catch { throw new Error('Microphone access is needed. Allow it in your browser settings, and use an https:// address.'); }
-      const s = await api('sessions', { method: 'POST', json: { title: title.value, category: cat.value, language: lang.value, speaker: speaker.value } });
+      const s = await api('sessions', { method: 'POST', json: { title: title.value, category: cat.value, language: lang.value, output_language: outputLang.value, speaker: speaker.value } });
       store.set(`ln-autostart`, s.id);
       go(`#/listen/${s.id}`);
     }) },
-      field('Session title', title), field('Category', cat), field('Language spoken', lang), field('Speaker', speaker),
+      field('Session title', title), field('Category', cat), field('Language spoken (for transcription)', lang), field('Summary language', outputLang), field('Speaker', speaker),
       h('div', { class: 'notice' }, 'Recording laws and rules differ. Tell people you are recording and get any permission required. Audio and text are sent to the speech and AI services set up for this app.'),
       h('label', { class: 'check' }, consent, h('span', {}, 'I am allowed to record this.')),
       h('p', {}, h('button', { class: 'btn primary big' }, 'START LISTENING'))));
@@ -125,6 +126,7 @@ export async function newSession({ root, go }) {
 export async function settings({ root }) {
   const prefs = await api('preferences');
   const lang = select(LANGUAGES, prefs.default_language);
+  const outputLang = select([['en', 'English'], ['sw', 'Kiswahili']], 'en');
   const keep = h('input', { type: 'checkbox', checked: prefs.keep_audio });
   root.append(h('h1', {}, 'Settings'),
     h('form', { class: 'card', onsubmit: busy(async () => { await api('preferences', { method: 'PUT', json: { default_language: lang.value, keep_audio: keep.checked } }); toast('Settings saved.'); }) },

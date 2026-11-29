@@ -1,5 +1,5 @@
 // Caches the app shell only. Account data and /api responses are never cached.
-const CACHE = 'listennote-v1';
+const CACHE = 'listennote-v2';
 const SHELL = ['/', '/index.html', '/styles.css', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png',
   '/js/app.js', '/js/api.js', '/js/ui.js', '/js/queue.js', '/js/recorder.js', '/js/options.js', '/js/views/home.js', '/js/views/listen.js', '/js/views/notes.js'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));

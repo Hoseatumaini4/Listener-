@@ -15,13 +15,14 @@ Download **Node.js 22 LTS** from https://nodejs.org and install it. Open Termina
 1. Sign up at https://supabase.com and choose **New project**. Save the database password.
 2. **SQL Editor > New query**: paste all of `supabase/migrations/0001_init.sql`, press **Run**.
 3. New query: paste `supabase/migrations/0002_storage.sql`, press **Run**.
+4. New query: paste `supabase/migrations/0003_summary_language.sql`, press **Run**.
    Run each file **once only**, in that order. Never run anything from `tests/` in Supabase.
-4. In **Table Editor** you should see `preferences`, `sessions`, `segments`, `usage_events`.
-5. Copy the **Project URL** and the **Publishable key** (`sb_publishable_...`) from **Project Settings**
+5. In **Table Editor** you should see `preferences`, `sessions`, `segments`, `usage_events`.
+6. Copy the **Project URL** and the **Publishable key** (`sb_publishable_...`) from **Project Settings**
    (Data API / API Keys). Do not use a secret or service_role key.
-6. **Authentication > Users > Add user**: enter your email and a password of 8+ characters and tick
+7. **Authentication > Users > Add user**: enter your email and a password of 8+ characters and tick
    **Auto Confirm User**. This avoids confirmation emails.
-7. In Authentication sign-in settings, turn **off** "Allow new users to sign up".
+8. In Authentication sign-in settings, turn **off** "Allow new users to sign up".
 
 ## 5. Get AI keys
 **Suggested start: Groq** (https://console.groq.com > **API Keys**). One key does both jobs, and it has a free plan.
@@ -47,7 +48,7 @@ For long events, use a paid plan. If a limit is reached, notes are delayed; try 
     LLM_PROVIDER=gemini
     LLM_API_KEY=your-gemini-key
     LLM_MODEL=gemini-3.1-flash-lite
-    LLM_MAX_OUTPUT_TOKENS=8000
+    LLM_MAX_OUTPUT_TOKENS=2048
 
 Base URLs are ignored. **Privacy:** Google's pricing page says free-tier data is used to improve its
 products; paid-tier data is not. Do not use the free tier for private or sensitive recordings, or without

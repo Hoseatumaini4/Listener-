@@ -15,7 +15,7 @@ export function getConfig(env = process.env) {
       baseUrl: url(env.LLM_BASE_URL),
       key: trim(env.LLM_API_KEY),
       model: trim(env.LLM_MODEL),
-      maxOutputTokens: num(env.LLM_MAX_OUTPUT_TOKENS, 3000),
+      maxOutputTokens: Math.min(num(env.LLM_MAX_OUTPUT_TOKENS, 2048), 4096),
       maxContextChars: num(env.LLM_MAX_CONTEXT_CHARS, 12000),
     },
     limits: {

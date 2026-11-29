@@ -135,7 +135,7 @@ export function finalDigest(notes, maxChars) {
 
 export function searchText(session, notes, document) {
   const n = hydrate(notes);
-  const fromDoc = document?.sections?.flatMap((s) => [s.heading, s.text]) || [];
+  const fromDoc = [...(document?.sections?.flatMap((s) => [s.heading, s.text]) || []), ...Object.values(document?.timeline?.levels || {}).flatMap((rows) => (rows || []).map((r) => r.summary))];
   return [session.title, session.speaker, ...n.topics.flatMap((t) => [t.title, t.central_idea, ...t.points.map((p) => p.text)]),
     ...n.entities.map((e) => e.name), ...fromDoc].filter(Boolean).join(' ').slice(0, 200_000);
 }

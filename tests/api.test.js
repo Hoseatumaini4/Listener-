@@ -99,6 +99,8 @@ test('final document, editing, search and all four exports', async () => {
   const done = await call(`sessions/${id}/finalize`, { method: 'POST' });
   assert.equal(done.status, 200, JSON.stringify(done.body));
   assert.equal(done.body.speaker, 'Professor Joseph');
+  assert.ok(done.body.document.timeline.levels['1m'].length);
+  assert.equal(done.body.document.timeline.levels['3m'].length, 0, 'do not label a 90-second recording as a 3-minute summary');
   const ids = done.body.document.sections.map((s) => s.id);
   for (const want of ['theme', 'summary', 'notes', 'names', 'facts', 'actions', 'verify']) assert.ok(ids.includes(want), want);
 
@@ -115,6 +117,9 @@ test('final document, editing, search and all four exports', async () => {
     assert.ok(r.body.toString('utf8').startsWith(magic), format);
     if (format === 'md' || format === 'txt') assert.ok(r.body.toString().includes('EDITED THEME'));
   }
+  const transcript = await call(`sessions/${id}/export?format=transcript`);
+  assert.equal(transcript.status, 200);
+  assert.ok(transcript.body.toString().includes('Professor Joseph') || transcript.body.toString().includes('speech'));
   assert.equal((await call(`sessions/${id}/export?format=constructor`)).status, 400);
 });
 test('a finished session rejects new audio until reopened, but accepts safe retries', async () => {

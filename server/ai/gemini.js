@@ -50,6 +50,6 @@ export async function geminiComplete(settings, { system, user }, fail, fetchImpl
   return generate(settings, {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: user }] }],
-    generationConfig: { maxOutputTokens: settings.maxOutputTokens, responseMimeType: 'application/json' },
+    generationConfig: { maxOutputTokens: Math.min(Number(settings.maxOutputTokens) || 2048, 2048), responseMimeType: 'application/json' },
   }, 'AI note writing', fail, fetchImpl);
 }

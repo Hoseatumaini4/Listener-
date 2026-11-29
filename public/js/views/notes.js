@@ -81,6 +81,24 @@ function blocks(text, query) {
   return out;
 }
 
+function timelineView(timeline) {
+  const labels = { '1m': '1-minute logs', '3m': '3-minute summaries', '10m': '10-minute summaries', '30m': '30-minute summaries', '60m': '1-hour summaries', '120m': '2-hour summary' };
+  const levels = timeline.levels || {};
+  const fmt = (ms) => {
+    const n = Math.floor(ms / 1000);
+    return `${String(Math.floor(n / 3600)).padStart(2, '0')}:${String(Math.floor(n % 3600 / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+  };
+  return h('section', { class: 'timeline-wrap' },
+    h('h2', {}, timeline.language === 'sw' ? 'Muhtasari kwa vipindi vya muda' : 'Summaries by time period'),
+    ...Object.entries(labels).map(([key, label]) => {
+      const rows = levels[key] || [];
+      return h('details', { class: 'timeline-level' },
+        h('summary', {}, `${timeline.language === 'sw' ? ({'1m':'Kumbukumbu za dakika 1','3m':'Muhtasari wa dakika 3','10m':'Muhtasari wa dakika 10','30m':'Muhtasari wa dakika 30','60m':'Muhtasari wa saa 1','120m':'Muhtasari wa saa 2'}[key]) : label} · ${rows.length}`),
+        ...rows.map((r) => h('article', { class: 'timeline-item' },
+          h('b', {}, `${fmt(r.start_ms)} – ${fmt(r.end_ms)}`), h('p', {}, r.summary))));
+    }));
+}
+
 export async function notesView(ctx) {
   const { root, id, go } = ctx;
   let session = await api(`sessions/${id}`);
@@ -128,8 +146,20 @@ export async function notesView(ctx) {
           await new Promise((x) => setTimeout(x, (e.retryAfter || 30) * 1000));
         }
       }
-      say('Writing the final document…');
-      await api(`sessions/${id}/finalize`, { method: 'POST' });
+      let finalResult;
+      for (;;) {
+        if (!ctx.alive()) return;
+        try {
+          finalResult = await api(`sessions/${id}/finalize`, { method: 'POST' });
+          if (finalResult.complete) break;
+          const p = finalResult.progress || {};
+          say(`${finalResult.message || 'Creating summaries'} · ${p.percent || 0}% complete`);
+        } catch (e) {
+          if (e.status !== 429 || !e.retryAfter || e.retryAfter > 120) throw e;
+          say(`The AI service asked us to wait ${e.retryAfter} seconds. Your progress is saved…`);
+          await new Promise((r) => setTimeout(r, e.retryAfter * 1000));
+        }
+      }
       progress.replaceChildren();
       await reload();
     } catch (e) {
@@ -172,7 +202,8 @@ export async function notesView(ctx) {
       const query = search.value.trim();
       holder.replaceChildren(h('h1', {}, session.title),
         h('p', { class: 'muted small' }, `${new Date(session.created_at).toLocaleDateString()} · ${session.category}${session.document.speaker ? ` · ${session.document.speaker}` : ''}`),
-        ...session.document.sections.map((s) => h('section', { class: s.style === 'callout' ? 'callout' : '' }, h('h2', {}, highlighted(s.heading, query)), blocks(s.text, query))));
+        ...session.document.sections.map((s) => h('section', { class: s.style === 'callout' ? 'callout' : '' }, h('h2', {}, highlighted(s.heading, query)), blocks(s.text, query))),
+        ...(session.document.timeline?.levels ? [timelineView(session.document.timeline)] : []));
       const found = holder.querySelectorAll('mark').length;
       count.textContent = query ? `${found} match(es) in the document` : '';
     };
@@ -188,11 +219,11 @@ export async function notesView(ctx) {
     const done = session.status === 'completed' && session.document;
     const actions = h('div', { class: 'row' });
     if (done) {
-      actions.append(...[['pdf', 'Export PDF'], ['docx', 'Export Word'], ['md', 'Markdown'], ['txt', 'TXT']].map(([f, t]) => h('button', { class: `btn${f === 'pdf' || f === 'docx' ? ' primary' : ''}`, onclick: busy(() => download(id, f)) }, t)),
+      actions.append(...[['pdf', 'Export PDF'], ['docx', 'Export Word'], ['md', 'Markdown'], ['txt', 'TXT'], ['transcript', 'Export transcript']].map(([f, t]) => h('button', { class: `btn${f === 'pdf' || f === 'docx' ? ' primary' : ''}`, onclick: busy(() => download(id, f)) }, t)),
         h('button', { class: 'btn', onclick: () => { editing = true; render(); } }, 'Edit'),
-        h('button', { class: 'btn', onclick: busy(async () => { if (confirm('Regenerate the document from the session notes? Your manual edits will be replaced.')) await finish(); }) }, 'Regenerate summary'));
+        h('button', { class: 'btn', onclick: busy(async () => { if (confirm('Regenerate the document from the session notes? Your manual edits will be replaced.')) { await api(`sessions/${id}`, { method: 'PATCH', json: { status: 'recording', clear_document: true } }); await reload(); await finish(); } }) }, 'Regenerate summary'));
     } else {
-      actions.append(h('button', { class: 'btn primary', onclick: busy(finish) }, 'Create final document'), h('a', { class: 'btn', href: `#/listen/${id}` }, 'Resume listening'));
+      actions.append(h('button', { class: 'btn primary', onclick: busy(finish) }, 'Create final document'), h('button', { class: 'btn', onclick: busy(() => download(id, 'transcript')) }, 'Export transcript'), h('a', { class: 'btn', href: `#/listen/${id}` }, 'Resume listening'));
     }
     if (waiting.length) actions.append(h('button', { class: 'btn', onclick: busy(async () => {
       if (done) await api(`sessions/${id}`, { method: 'PATCH', json: { status: 'recording' } });

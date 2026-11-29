@@ -5,7 +5,7 @@ Run `npm test` (no internet or keys needed). Optional database test on an **empt
 
 ## What was verified when this was built (26 November 2026)
 - **21 automated tests passed.** They use `tests/fake-services.js`, a stand-in for Supabase and the AI APIs.
-- **Database:** both migrations and `tests/rls_test.sql` passed on PostgreSQL 16 with small imitations of
+- **Database:** all three migrations and `tests/rls_test.sql` passed on PostgreSQL 16 with small imitations of
   Supabase's `auth` and `storage` objects (`tests/rls_stub.sql`).
 - **Browser:** headless Chromium with a phone-size screen and a synthetic microphone, against the stand-ins:
   sign-in, new session, ~100 s recording, a network outage, upload after reconnecting, live notes, pause and

@@ -32,7 +32,10 @@ export function startFakeServices(port = 0) {
     if (p === '/ai/chat/completions') {
       const body = JSON.parse(raw);
       log.llm.push(body);
-      const reply = body.messages[0].content.includes('final study document') ? SYNTHESIS : structuredClone(ANALYSIS);
+      const system = body.messages[0].content;
+      const reply = system.includes('final study document') ? SYNTHESIS
+        : system.includes('one short, accurate time-block summary') ? { summary: 'The speaker explains the main point and gives supporting details.' }
+          : structuredClone(ANALYSIS);
       if (reply.units) {
         const input = JSON.parse(body.messages[1].content);
         reply.units[0].segment_ids = input.new_segments.map((s) => s.segment_id);

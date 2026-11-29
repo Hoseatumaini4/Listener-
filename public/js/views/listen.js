@@ -62,7 +62,7 @@ export async function listenView(ctx) {
 
   root.append(h('h1', {}, session.title),
     h('div', { class: 'recorder' }, h('div', { role: 'status' }, dot, stateText), timer, canvas, h('div', { class: 'row' }, startButton, pauseButton, stopButton)),
-    h('div', { class: 'notice' }, 'Keep this screen open and unlocked. Phones can stop the microphone when you switch apps, lock the screen or take a call.'),
+    h('div', { class: 'notice' }, 'Maximum session length: 2 hours. Keep this screen open and unlocked. Phones can stop the microphone when you switch apps, lock the screen or take a call.'),
     status, failedBox, h('h2', {}, 'Live notes'), notes);
 
   const renderNotes = (n) => notes.replaceChildren(liveNotes(n));
@@ -87,7 +87,18 @@ export async function listenView(ctx) {
 
   const draw = canvas.getContext('2d');
   let frame, ticks = 0;
+  let maxDurationHandled = false;
   function animate() {
+    if (!maxDurationHandled && recorder.status() === 'recording' && recorder.elapsed() >= 7_200_000) {
+      maxDurationHandled = true;
+      recorder.stop().then(() => {
+        active = null;
+        store.set(`ln-duration-${id}`, '7200');
+        toast('The 2-hour session limit has been reached. Your recording is saved; preparing your notes.');
+        store.set('ln-finish', id);
+        go(`#/notes/${id}`);
+      }).catch((e) => toast(e.message));
+    }
     timer.textContent = clock(recorder.elapsed());
     draw.clearRect(0, 0, 600, 70);
     draw.fillStyle = '#7aa5ff';
