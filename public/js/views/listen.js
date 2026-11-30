@@ -72,7 +72,7 @@ export async function listenView(ctx) {
     const list = [...minutes.values()].sort((a, b) => b.start_min - a.start_min);
     feed.replaceChildren(...(list.length ? list.map((u) => h('article', { class: 'mini' }, h('time', {}, fmtRange(u.start_min, u.end_min)),
       h('p', {}, u.content.summary), u.content.points?.length ? h('ul', {}, u.content.points.map((p) => h('li', {}, p))) : null))
-      : [h('div', { class: 'pending-mini' }, 'The first minute summary appears about a minute after you start speaking. Keep this screen open.')]));
+      : [h('div', { class: 'pending-mini' }, 'The "Right now" draft appears within seconds. Each finished minute then gets its own summary. Keep this screen open.')]));
   }
   async function loadFeed() {
     const from = Math.max(0, ...[...minutes.keys()]);
@@ -89,9 +89,29 @@ export async function listenView(ctx) {
     },
     onError: (e) => { aiText = e.status === 402 ? 'paused: AI allowance used up' : `delayed: ${e.message}`; refresh(); },
   });
+  // "Right now": a quick draft of the last ~90 seconds, refreshed every few seconds.
+  const nowBox = h('div', { class: 'nowcard', hidden: true });
+  const live = (() => {
+    let busyNow = false, known = -1, wait = 0;
+    return {
+      async poll() {
+        if (busyNow || Date.now() < wait || !navigator.onLine || recorder.status() !== 'recording') return;
+        busyNow = true;
+        try {
+          const r = await api(`sessions/${id}/live${known >= 0 ? `?n=${known}` : ''}`);
+          known = r.n ?? known;
+          if (r.unchanged || !r.summary) return;
+          nowBox.hidden = false;
+          nowBox.replaceChildren(h('div', { class: 'row tight' }, h('span', { class: 'livedot' }), h('b', {}, 'Right now'), h('small', { class: 'muted' }, 'quick draft, updated as you speak')),
+            h('p', {}, r.summary), r.points?.length ? h('ul', {}, r.points.map((p) => h('li', {}, p))) : null);
+        } catch (e) { wait = Date.now() + (e.status === 402 ? 300 : e.retryAfter || 20) * 1000; }
+        finally { busyNow = false; }
+      },
+    };
+  })();
   let aiText = 'waiting for the first full minute';
   let debounce;
-  const soon = () => { clearTimeout(debounce); debounce = setTimeout(() => summ.tick(), 4000); };
+  const soon = () => { clearTimeout(debounce); debounce = setTimeout(() => { summ.tick(); live.poll(); }, 1500); };
 
   root.append(
     h('div', { class: 'row spread', style: { marginBottom: '14px' } }, h('div', {}, h('h1', {}, session.title),
@@ -101,7 +121,7 @@ export async function listenView(ctx) {
     h('div', { class: 'notice' }, icon('info'), h('div', {}, 'Keep this screen open and unlocked. Phones can stop the microphone when you switch apps, lock the screen or take a call.')),
     failedBox,
     h('div', { class: 'livegrid' },
-      h('div', {}, h('h2', { style: { marginTop: '8px' } }, 'Live minute log'), feed),
+      h('div', {}, nowBox, h('h2', { style: { marginTop: '8px' } }, 'Live minute log'), feed),
       h('aside', { class: 'sidepanel' }, h('div', { class: 'card' }, h('h3', {}, 'Status'), status),
         h('div', { class: 'card' }, h('h3', {}, 'Summary pyramid'), h('p', { class: 'tiny muted' }, 'Bigger summaries are written from the smaller ones as time passes.'), pyramid))));
   pyramid.append(levelRows({}));
@@ -157,7 +177,8 @@ export async function listenView(ctx) {
     // Save progress so an interrupted session can be resumed.
     if (++ticks % 2 === 0) api(`sessions/${id}`, { method: 'PATCH', json: { duration_seconds: Math.round(recorder.elapsed() / 1000) } }).catch(() => {});
     summ.tick();
-  }, 30_000);
+  }, 15_000);
+  const liveTimer = setInterval(() => recorder.status() === 'recording' && live.poll(), 12_000);
 
   ctx.onLeave(() => {
     Q.events.removeEventListener('change', onQueue);
@@ -165,6 +186,7 @@ export async function listenView(ctx) {
     window.removeEventListener('offline', refresh);
     cancelAnimationFrame(frame);
     clearInterval(heartbeat);
+    clearInterval(liveTimer);
     clearTimeout(debounce);
     if (recorder.status() !== 'stopped') recorder.stop();
     active = null;

@@ -7,7 +7,7 @@ import { searchText } from './ai/search.js';
 import { LEVELS } from './ai/tiers.js';
 import { getSession, allSegments, processAudio, finalize } from './pipeline.js';
 import { loadAccount } from './store.js';
-import { loadState, runSummaries, report } from './summaries.js';
+import { loadState, runSummaries, report, liveSummary } from './summaries.js';
 import { publicCatalog } from './plans.js';
 import { exportDocument, FORMATS } from './export/index.js';
 import { exportLog, LOG_FORMATS, VALID_LEVELS, usageCsv } from './export/logs.js';
@@ -246,6 +246,10 @@ export async function handle(req, res, env = process.env) {
         const b = await readJson(req);
         const account = await loadAccount(db, config, user);
         return sendJson(res, 200, await runSummaries({ db, config, user, session, account, final: b.final === true }));
+      }
+      if (action === 'live' && method === 'GET') {
+        const known = url.searchParams.has('n') ? Number(url.searchParams.get('n')) : -1;
+        return sendJson(res, 200, await liveSummary({ db, config, user, session, known }));
       }
       if (action === 'finalize' && method === 'POST') {
         return sendJson(res, 200, await finalize({ db, config, user, session, account: await loadAccount(db, config, user) }));

@@ -274,3 +274,10 @@ nav#nav .navlink{white-space:nowrap}
 .avatar svg{width:12px;height:12px}
 .pyr{white-space:nowrap}
 .pyr[data-l="120"]{--w:44%}.pyr[data-l="60"]{--w:54%}
+
+.nowcard{background:linear-gradient(135deg,var(--brand-soft),var(--surface));border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:6px 0 10px;animation:pop .3s}
+.nowcard p{margin:8px 0 0;font-size:1.02rem}.nowcard ul{margin:6px 0 0;padding-left:18px;color:var(--ink-2)}
+.livedot{width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 0 rgb(239 68 68/.6);animation:livepulse 1.6s infinite}
+@keyframes livepulse{70%{box-shadow:0 0 0 8px rgb(239 68 68/0)}100%{box-shadow:0 0 0 0 rgb(239 68 68/0)}}
+@media(prefers-reduced-motion:reduce){.livedot{animation:none}}
+.statusrows .muted{white-space:nowrap}

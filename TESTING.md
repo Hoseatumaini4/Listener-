@@ -62,7 +62,7 @@ Also try your own accent, your event's language, and a noisy room, and compare a
 
 ## Version 2 status
 
-- `npm test`: 41 tests pass (planner, endpoints, quotas, exports, languages) using fake Supabase/AI servers.
+- `npm test`: 42 tests pass (planner, endpoints, quotas, exports, languages) using fake Supabase/AI servers.
 - `scripts/test-db.sh`: SQL migrations and Row Level Security tested on PostgreSQL 16.
 - UI opened in headless Chromium (desktop, phone, dark): no console errors or CSP violations.
 - NOT tested: real Gemini, real Supabase Auth/email, real phone microphones, real 2-hour recordings. Do a 5-minute and a 30-minute real test after deploying.

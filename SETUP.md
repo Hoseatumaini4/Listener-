@@ -86,5 +86,5 @@ Troubleshooting is at the end of [DEPLOYMENT.md](DEPLOYMENT.md).
 ## Version 2 additions
 
 1. Also run `supabase/migrations/0003_summaries_and_plans.sql`.
-2. Open registration: leave `ALLOWED_EMAILS` empty and keep **Confirm email** ON in Supabase Auth.
+2. Open registration is the default (an old `ALLOWED_EMAILS` is ignored unless `PRIVATE_APP=true`). Keep **Confirm email** ON in Supabase Auth.
 3. Use a paid Gemini tier for public users; Vercel Pro for commercial use. See PRICING.md.

@@ -13,7 +13,10 @@ export function getConfig(env = process.env) {
     // Empty (or "*") = anyone who registers and signs in may use the app, within their plan.
     // A list of emails turns the app into a private one.
     allowedEmails,
-    openSignup: allowedEmails.length === 0 || allowedEmails.includes('*'),
+    // Everyone who registers and signs in may use the app. The email list is only used when
+    // PRIVATE_APP=true (so an old ALLOWED_EMAILS value no longer locks other people out).
+    privateApp: /^(1|true|yes)$/i.test(trim(env.PRIVATE_APP)),
+    openSignup: !/^(1|true|yes)$/i.test(trim(env.PRIVATE_APP)) || allowedEmails.includes('*'),
     stt: { provider: trim(env.STT_PROVIDER) || 'openai', baseUrl: url(env.STT_BASE_URL), key: trim(env.STT_API_KEY), model: trim(env.STT_MODEL) },
     llm: {
       provider: trim(env.LLM_PROVIDER) || 'openai',
@@ -26,7 +29,7 @@ export function getConfig(env = process.env) {
       timeoutMs: num(env.LLM_TIMEOUT_SECONDS, 45) * 1000,
     },
     summary: {
-      concurrency: Math.min(8, Math.floor(num(env.SUMMARY_CONCURRENCY, 4))),
+      concurrency: Math.min(8, Math.floor(num(env.SUMMARY_CONCURRENCY, 6))),
       budgetMs: num(env.SUMMARY_TIME_BUDGET_SECONDS, 40) * 1000,
     },
     plans: getPlans(env),

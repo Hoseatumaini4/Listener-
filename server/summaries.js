@@ -2,7 +2,7 @@
 // so a 2-hour session is finished by several short requests (the app repeats them).
 import { HttpError } from './http.js';
 import { completeJson } from './ai/llm.js';
-import { unitPrompt, LEVEL_SPEC, rangeLabel } from './ai/prompts.js';
+import { unitPrompt, livePrompt, LEVEL_SPEC, rangeLabel } from './ai/prompts.js';
 import { createChecker } from './ai/grounding.js';
 import { str, strings, unique } from './ai/util.js';
 import { buildPlan, isReady, progressOf, keyOf } from './ai/tiers.js';
@@ -136,4 +136,37 @@ export async function runSummaries({ db, config, user, session, account, final }
   }
   if (firstError) throw firstError;
   return report(state);
+}
+
+const LIVE_WINDOW_MS = 90_000;
+const LIVE_GAP_MS = 8_000;
+
+/**
+ * A fast draft of the last ~90 seconds of speech, shown while recording.
+ * It is a draft: the real summaries (pyramid) are still written per finished minute.
+ * Not counted as an AI step; rate-limited per user instead.
+ */
+export async function liveSummary({ db, config, user, session, known }) {
+  if (session.status === 'completed') throw new HttpError(409, 'This session is finished.');
+  const segments = (await allSegments(db, session.id, 'seq,started_ms,duration_ms,transcript'))
+    .filter((s) => (s.transcript || '').trim());
+  if (!segments.length) return { n: 0, summary: '', points: [] };
+  const n = segments.length;
+  if (known === n) return { n, unchanged: true };
+  const end = Math.max(...segments.map((s) => s.started_ms + s.duration_ms));
+  const recent = segments.filter((s) => s.started_ms + s.duration_ms > end - LIVE_WINDOW_MS);
+  const text = recent.map((s) => s.transcript.trim()).join(' ').slice(-6000);
+  if (text.length < 15) return { n, summary: '', points: [] };
+
+  const [last] = await db.select('usage_events', { user_id: `eq.${user.id}`, kind: 'eq.live', select: 'created_at', order: 'created_at.desc', limit: '1' });
+  const wait = last ? LIVE_GAP_MS - (Date.now() - Date.parse(last.created_at)) : 0;
+  if (wait > 0) throw new HttpError(429, 'Live summary is catching up.', { retryAfter: Math.ceil(wait / 1000) });
+
+  const lang = session.summary_language || 'en';
+  const { data, usage } = await completeJson(config, livePrompt({ lang, category: session.category, title: session.title, speaker: session.speaker, text }));
+  await db.insert('usage_events', { user_id: user.id, kind: 'live', input_tokens: usage?.input || 0, output_tokens: usage?.output || 0 });
+  const checker = createChecker(text);
+  const summary = str(data?.summary, 600);
+  const points = strings(data?.points, 3, 300);
+  return { n, summary, points, flags: checker.flags([summary, ...points].join('\n')).slice(0, 5), from_ms: Math.max(0, end - LIVE_WINDOW_MS), to_ms: end };
 }

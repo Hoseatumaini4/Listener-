@@ -4,7 +4,7 @@ const TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;c
 
 export const supported = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
-export function createRecorder({ onChunk, onState, onError, segmentMs = 30_000, baseMs = 0 }) {
+export function createRecorder({ onChunk, onState, onError, segmentMs = 15_000, baseMs = 0 }) {
   let stream, current, timer, audioContext, analyser, wakeLock;
   let status = 'idle';
   let totalMs = baseMs;

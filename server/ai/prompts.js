@@ -74,6 +74,20 @@ JSON shape:
   return { system, user: JSON.stringify({ title, speaker, parts: children }) };
 }
 
+/** Quick draft of what is being said right now. Not stored in the pyramid. */
+export function livePrompt({ lang, category, title, speaker, text }) {
+  const g = CATEGORY_GUIDE[category] || CATEGORY_GUIDE.other;
+  const system = `You write a quick live note of what a speaker is saying RIGHT NOW in a ${category}. Pay special attention to: ${g.focus}.
+${languageRule(lang)}
+${SHARED_RULES}
+
+Write in very simple everyday words and short sentences. The speech is still going, so do not conclude anything.
+JSON shape:
+{"summary":"1 to 3 short sentences about what is being said now",
+ "points":["up to 3 short key points, empty if none"]}`;
+  return { system, user: JSON.stringify({ title, speaker, speech: text }) };
+}
+
 export function finalPrompt({ lang, category, title, speaker, digest }) {
   const g = CATEGORY_GUIDE[category] || CATEGORY_GUIDE.other;
   const system = `You are writing the final take-away page for a ${category}. Use ONLY the summaries supplied. Pay special attention to: ${g.focus}.

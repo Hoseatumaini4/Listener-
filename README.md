@@ -71,6 +71,8 @@ New: professional redesign (light and dark), summary pyramid (1, 3, 10, 30 minut
 - Existing deployment? Follow **UPGRADE.md**.
 - Costs and how to activate paid plans: **PRICING.md**.
 
+Real time: audio is sent in 15-second pieces, a "Right now" draft of the last ~90 seconds updates every few seconds while you speak (not billed as an AI step), and each finished minute is summarised straight away.
+
 ### Update the GitHub repo
 
 ```bash

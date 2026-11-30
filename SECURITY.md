@@ -2,7 +2,7 @@
 
 ## Protections built in
 - Supabase Auth. Every data route checks the user's token with Supabase.
-- Registration is open when `ALLOWED_EMAILS` is empty; every user is limited by a server-side plan quota (HTTP 402). Keep Supabase **Confirm email** ON. Set `ALLOWED_EMAILS` to a list to make the app private.
+- Registration is open for everyone unless `PRIVATE_APP=true` (then only `ALLOWED_EMAILS` may use it); every user is limited by a server-side plan quota (HTTP 402). Keep Supabase **Confirm email** ON. 
 - Plan changes can only be made by the project owner in the SQL editor (`admin_set_plan`); users can only read their plan.
 - The server uses each user's own token, so **Row Level Security** isolates users in tables and storage.
   No service_role key is used, and the app refuses to run with one.

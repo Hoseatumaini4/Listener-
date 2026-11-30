@@ -1,5 +1,5 @@
 // Caches the app shell only. Account data and /api responses are never cached.
-const CACHE = 'listennote-v2';
+const CACHE = 'listennote-v3';
 const SHELL = ['/', '/index.html', '/styles.css', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/fonts/inter-latin-wght-normal.woff2',
   '/js/theme.js', '/js/app.js', '/js/api.js', '/js/ui.js', '/js/queue.js', '/js/recorder.js', '/js/options.js', '/js/account.js', '/js/download.js', '/js/summarizer.js',
   '/js/views/landing.js', '/js/views/dashboard.js', '/js/views/new.js', '/js/views/settings.js', '/js/views/pricing.js', '/js/views/listen.js', '/js/views/notes.js'];
