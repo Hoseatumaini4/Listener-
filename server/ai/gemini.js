@@ -6,12 +6,12 @@ const NO_SPEECH = '[NO_SPEECH]';
 // Browser recording types mapped to audio types listed in Google's documentation.
 const MIME = { 'audio/mp4': 'audio/m4a', 'audio/x-m4a': 'audio/m4a', 'audio/mpeg': 'audio/mp3' };
 
-async function generate({ key, model }, body, label, fail, fetchImpl) {
+async function generate({ key, model }, body, label, fail, fetchImpl, timeoutMs = 90_000) {
   const res = await fetchImpl(`${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(90_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
     // Google reports a bad key as status 400.
@@ -46,10 +46,10 @@ export async function geminiTranscribe(settings, { audio, contentType, language 
   return { text: text.replaceAll(NO_SPEECH, '').trim() };
 }
 
-export async function geminiComplete(settings, { system, user }, fail, fetchImpl) {
+export async function geminiComplete(settings, { system, user }, fail, fetchImpl, timeoutMs) {
   return generate(settings, {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: user }] }],
-    generationConfig: { maxOutputTokens: Math.min(Number(settings.maxOutputTokens) || 2048, 2048), responseMimeType: 'application/json' },
-  }, 'AI note writing', fail, fetchImpl);
+    generationConfig: { maxOutputTokens: settings.maxOutputTokens, responseMimeType: 'application/json' },
+  }, 'AI summary writing', fail, fetchImpl, timeoutMs);
 }

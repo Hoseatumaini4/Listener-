@@ -1,26 +1,40 @@
 import { HttpError } from './http.js';
+import { getPlans } from './plans.js';
 
 const num = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
 
 export function getConfig(env = process.env) {
   const trim = (v) => (v || '').trim();
   const url = (v) => trim(v).replace(/\/+$/, '');
+  const allowedEmails = trim(env.ALLOWED_EMAILS).toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
   return {
     supabaseUrl: url(env.SUPABASE_URL),
     supabaseKey: trim(env.SUPABASE_PUBLISHABLE_KEY),
-    allowedEmails: trim(env.ALLOWED_EMAILS).toLowerCase().split(',').map((s) => s.trim()).filter(Boolean),
+    // Empty (or "*") = anyone who registers and signs in may use the app, within their plan.
+    // A list of emails turns the app into a private one.
+    allowedEmails,
+    openSignup: allowedEmails.length === 0 || allowedEmails.includes('*'),
     stt: { provider: trim(env.STT_PROVIDER) || 'openai', baseUrl: url(env.STT_BASE_URL), key: trim(env.STT_API_KEY), model: trim(env.STT_MODEL) },
     llm: {
       provider: trim(env.LLM_PROVIDER) || 'openai',
       baseUrl: url(env.LLM_BASE_URL),
       key: trim(env.LLM_API_KEY),
       model: trim(env.LLM_MODEL),
-      maxOutputTokens: Math.min(num(env.LLM_MAX_OUTPUT_TOKENS, 2048), 4096),
-      maxContextChars: num(env.LLM_MAX_CONTEXT_CHARS, 12000),
+      // Every AI call is small (one minute of speech, or a few summaries), so a session of any
+      // length fits. This only has to leave room for the model's own "thinking".
+      maxOutputTokens: num(env.LLM_MAX_OUTPUT_TOKENS, 8192),
+      timeoutMs: num(env.LLM_TIMEOUT_SECONDS, 45) * 1000,
     },
-    limits: {
-      dailyAudioMinutes: num(env.DAILY_AUDIO_MINUTES, 240),
-      dailyLlmCalls: num(env.DAILY_LLM_CALLS, 300),
+    summary: {
+      concurrency: Math.min(8, Math.floor(num(env.SUMMARY_CONCURRENCY, 4))),
+      budgetMs: num(env.SUMMARY_TIME_BUDGET_SECONDS, 40) * 1000,
+    },
+    plans: getPlans(env),
+    billing: {
+      usdToTzs: num(env.USD_TO_TZS, 2600),
+      instructions: trim(env.PAYMENT_INSTRUCTIONS).slice(0, 600),
+      email: trim(env.CONTACT_EMAIL).slice(0, 120),
+      whatsapp: trim(env.CONTACT_WHATSAPP).slice(0, 40),
     },
   };
 }
@@ -29,7 +43,6 @@ export function missingSettings(c) {
   const need = {
     SUPABASE_URL: c.supabaseUrl,
     SUPABASE_PUBLISHABLE_KEY: c.supabaseKey,
-    ALLOWED_EMAILS: c.allowedEmails.length,
     STT_API_KEY: c.stt.key,
     STT_MODEL: c.stt.model,
     LLM_API_KEY: c.llm.key,

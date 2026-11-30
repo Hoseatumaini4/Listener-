@@ -13,7 +13,7 @@ First finish SETUP.md steps 4 and 5 (Supabase and AI keys). Running locally firs
 1. At https://vercel.com choose **Add New > Project** and import the repository.
 2. Framework preset: **Other**. Leave the build command empty. Output directory `public` (set by `vercel.json`).
 3. Under **Environment Variables**, add each name and value from your `.env`:
-   `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `ALLOWED_EMAILS`, `STT_BASE_URL`, `STT_API_KEY`,
+   `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `ALLOWED_EMAILS` (empty = open signup), `STT_BASE_URL`, `STT_API_KEY`,
    `STT_MODEL`, `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (optional ones as wanted).
 4. Press **Deploy**. After changing a variable later, **Redeploy**.
 
@@ -25,7 +25,7 @@ The two Supabase variables are the connection. Then in Supabase **Authentication
 set **Site URL** to your Vercel address (for example `https://your-app.vercel.app`) and add it to
 **Redirect URLs**. This matters if you ever use email sign-up.
 
-Audio storage is Supabase Storage (the private `audio` bucket from migration 2). Run migration 3 to add the selected summary-language field. It is used only when a
+Audio storage is Supabase Storage (the private `audio` bucket from migration 2). It is used only when a
 user turns on "Keep audio" in Settings.
 
 **Adding people:** add their email to `ALLOWED_EMAILS`, redeploy, and create them under
@@ -54,12 +54,12 @@ session later and press **Create final document** (or **Retry saved audio**) on 
 | 404 on `/api/config` | `api/`, `server/`, `vercel.json` must be at the repository's top level (or set Vercel's Root Directory). |
 | "This email is not allowed" | Check `ALLOWED_EMAILS`, redeploy. |
 | "Invalid login credentials" / "Email not confirmed" | Create the user with Auto Confirm, or reset it in Supabase. |
-| "The database request failed" | Run all three migrations; check URL and key. Free Supabase projects can pause when idle: resume in the dashboard. |
+| "The database request failed" | Run both migrations; check URL and key. Free Supabase projects can pause when idle: resume in the dashboard. |
 | "...rejected the API key" | Re-copy the key without spaces; match key and base URL. |
 | "...provider status 404 or 400" | Model name or base URL is wrong or retired. |
 | "rate limited" | Wait; audio stays on the device. Upgrade the AI plan for long sessions. |
-| "AI reply was incomplete" | Long sessions are processed as small time-block requests. Keep `LLM_MAX_OUTPUT_TOKENS` at a modest value such as `2048`; a provider still enforces a hard per-response token ceiling. |
-| "request is too large" | Set `LLM_MAX_CONTEXT_CHARS=8000`. This is more likely with non-English speech. |
+| "AI reply was incomplete" | Raise `LLM_MAX_OUTPUT_TOKENS` (default 8192). |
+| "Monthly audio allowance used" (402) | The user needs a higher plan: see PRICING.md. |
 | "The audio piece is empty" on Vercel only | Add variable `NODEJS_HELPERS=0` and redeploy. |
 | Export error mentioning fonts or `?` in PDF | PDF is Western European only; use Word. |
 | Microphone blocked | Use https. iPhone: Settings > Safari (or the app) > Microphone. Android: site settings > Microphone. Close other apps using the mic. |

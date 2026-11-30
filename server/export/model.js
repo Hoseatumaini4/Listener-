@@ -1,9 +1,15 @@
+import { labelsFor } from '../ai/labels.js';
+
 export function header(session) {
-  const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(session.created_at));
-  const meta = [['Date', `${date} (UTC)`], ['Category', session.category[0].toUpperCase() + session.category.slice(1)], ['Summary language', session.output_language === 'sw' ? 'Kiswahili' : 'English']];
+  const lang = session.document?.language || session.summary_language || 'en';
+  const L = labelsFor(lang);
+  const date = new Intl.DateTimeFormat(L.locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(session.created_at));
+  const meta = [[L.date, `${date} (UTC)`], [L.category, L.categories[session.category] || session.category]];
   const speaker = session.document?.speaker || session.speaker;
-  if (speaker) meta.push(['Speaker', speaker]);
-  return { title: session.title, date, meta };
+  if (speaker) meta.push([L.speaker, speaker]);
+  if (session.duration_seconds) meta.push([L.duration, `${Math.max(1, Math.round(session.duration_seconds / 60))} ${L.minutes}`]);
+  meta.push([L.language, L.langName]);
+  return { title: session.title, date, meta, labels: L };
 }
 
 export function toBlocks(text) {

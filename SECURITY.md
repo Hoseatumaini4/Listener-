@@ -2,7 +2,8 @@
 
 ## Protections built in
 - Supabase Auth. Every data route checks the user's token with Supabase.
-- `ALLOWED_EMAILS` limits who can spend your AI quota; empty means nobody.
+- Registration is open when `ALLOWED_EMAILS` is empty; every user is limited by a server-side plan quota (HTTP 402). Keep Supabase **Confirm email** ON. Set `ALLOWED_EMAILS` to a list to make the app private.
+- Plan changes can only be made by the project owner in the SQL editor (`admin_set_plan`); users can only read their plan.
 - The server uses each user's own token, so **Row Level Security** isolates users in tables and storage.
   No service_role key is used, and the app refuses to run with one.
 - AI keys stay in server environment variables. `/api/config` returns only the public Supabase URL and

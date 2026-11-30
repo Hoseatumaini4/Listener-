@@ -93,7 +93,7 @@ export async function pump() {
         changed({ sessionId: next.sessionId, uploaded: next.seq });
       } catch (e) {
         state.error = e.message;
-        if ([400, 404, 409, 413, 415].includes(e.status)) {
+        if ([400, 402, 404, 409, 413, 415].includes(e.status)) {
           await put({ ...next, failed: e.message }); // kept on the device for the user to act on
           changed({ sessionId: next.sessionId });
           continue;

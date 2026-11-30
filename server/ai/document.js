@@ -1,88 +1,74 @@
-// Final document synthesis -> { sections:[{id, heading, style, text}] }.
+// Final document -> { speaker, language, generated_at, sections:[{id, heading, style, text}] }.
 // "text" uses a tiny markup the user can edit: "### Subheading", "- bullet", "1. step".
 import { createChecker } from './grounding.js';
-import { CATEGORY_GUIDE } from './prompts.js';
-import { hydrate, str, strings, list } from './memory.js';
+import { labelsFor } from './labels.js';
+import { str, strings, list, unique } from './util.js';
+import { timelineLevel, rootLevel } from './tiers.js';
 
 const bullets = (a) => a.map((x) => `- ${x}`).join('\n');
 const numbered = (a) => a.map((x, i) => `${i + 1}. ${x}`).join('\n');
 const oneLine = (s) => String(s).replace(/\s+/g, ' ').trim();
+export const hm = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
 
-export function buildDocument({ session, notes, synthesis, sessionText, condensed, timeline = null }) {
-  const n = hydrate(notes);
-  const checker = createChecker(`${sessionText}\n${session.title}\n${session.speaker}`);
+export function buildDocument({ session, lang, plan, content, synthesis }) {
+  const L = labelsFor(lang);
+  const root = content.get(plan.root.key);
+  const live = plan.units.filter((u) => content.get(u.key) && !content.get(u.key).empty && u.done);
+  const l1 = live.filter((u) => u.level === 1).map((u) => content.get(u.key));
+
+  // Evidence for the final page = the summaries it was written from.
+  const evidence = [session.title, session.speaker, root.summary, ...root.points, ...root.names, ...root.numbers,
+    ...plan.root.children.flatMap((k) => { const c = content.get(k); return c && !c.empty ? [c.title, c.summary, ...c.points] : []; })].join('\n');
+  const checker = createChecker(evidence);
   const toCheck = new Map();
   const mark = (value) => {
     const text = oneLine(value);
     const flags = checker.flags(text);
     if (!flags.length) return text;
-    flags.forEach((f) => toCheck.set(f, 'in AI-written text but not found in the recognised speech'));
-    return `${text} [verify: ${flags.join(', ')}]`;
+    flags.forEach((f) => toCheck.set(f, L.verifyWhy));
+    return `${text} [${L.verifyTag}: ${flags.join(', ')}]`;
   };
-  const marked = (v) => strings(v).map(mark);
+  const marked = (v, max) => strings(v, max).map(mark);
   const sections = [];
-  const sw = session.output_language === 'sw';
-  const tr = (en, swText) => sw ? swText : en;
-  const categoryHeadingSw = {
-    'Scripture References': 'Marejeo ya Maandiko',
-    'Theological Insights': 'Mafunzo ya Kiimani',
-    'Practical Applications': 'Matumizi ya Vitendo',
-    'Definitions and Concepts': 'Ufafanuzi na Dhana',
-    'Theories and Frameworks': 'Nadharia na Miundo',
-    'Examples': 'Mifano',
-    'Decisions': 'Maamuzi',
-    'Responsibilities and Deadlines': 'Majukumu na Tarehe za Mwisho',
-    'Findings and Recommendations': 'Matokeo na Mapendekezo',
-    'Calls to Action': 'Wito wa Kuchukua Hatua',
-    'Steps to Follow': 'Hatua za Kufuata',
-    'Warnings and Conditions': 'Tahadhari na Masharti',
-    'Questions and Answers': 'Maswali na Majibu',
-    'Concepts to Remember': 'Dhana za Kukumbuka',
-  };
   const add = (id, heading, text, style = 'normal') => { if (text) sections.push({ id, heading, style, text }); };
 
-  add('theme', tr('Central Theme', 'Wazo Kuu'), synthesis.central_theme ? mark(str(synthesis.central_theme)) : '', 'callout');
-  add('summary', tr('Simple Summary', 'Muhtasari Rahisi'), marked(synthesis.executive_summary).join('\n\n'));
-
-  const body = n.topics.map((t) => {
-    const lines = [`### ${oneLine(t.title)}`];
-    if (t.central_idea) lines.push(t.flags?.length ? `${oneLine(t.central_idea)} [verify: ${t.flags.join(', ')}]` : oneLine(t.central_idea));
-    for (const p of t.points) lines.push(`- ${oneLine(p.text)}${p.flags?.length ? ` [verify: ${p.flags.join(', ')}]` : ''}`);
-    t.points.flatMap((p) => p.flags || []).concat(t.flags || []).forEach((f) => toCheck.set(f, 'not found in the recognised speech'));
-    return lines.join('\n');
-  }).join('\n\n');
-  add('notes', tr('Detailed Notes', 'Maelezo ya Kina'), body);
-
-  add('arguments', tr('Key Arguments and Explanations', 'Hoja Muhimu na Maelezo'), bullets(marked(synthesis.key_arguments)));
-  add('principles', tr('Important Principles and Insights', 'Kanuni na Mafunzo Muhimu'), bullets(marked(synthesis.principles_and_insights)), 'callout');
-  add('connections', tr('Connected Ideas', 'Mawazo Yanayohusiana'), bullets(marked(synthesis.connections)));
-
-  const allowed = CATEGORY_GUIDE[session.category]?.sections || [];
-  list(synthesis.category_sections, 6).forEach((s, i) => {
+  const simple = Array.isArray(synthesis.simple_summary) ? synthesis.simple_summary.join(' ') : str(synthesis.simple_summary, 3000);
+  add('simple', L.simple, simple ? mark(simple) : '', 'callout');
+  add('takeaways', L.takeaways, bullets(marked(synthesis.key_takeaways, 10)));
+  add('todo', L.todo, numbered(marked(synthesis.what_to_do, 15)));
+  list(synthesis.extra_sections, 2).forEach((s, i) => {
     const heading = str(s?.heading, 100);
-    const items = marked(s?.items);
-    if (!heading || !items.length || (allowed.length && !allowed.includes(heading))) return;
-    add(`category${i}`, sw ? (categoryHeadingSw[heading] || heading) : heading, session.category === 'instructions' && heading === 'Steps to Follow' ? numbered(items) : bullets(items));
+    const items = marked(s?.items, 12);
+    if (heading && items.length) add(`extra${i}`, heading, bullets(items));
   });
 
-  add('names', tr('Names and Terminology', 'Majina na Istilahi'), bullets(n.entities.map((e) => `${oneLine(e.name)} (${e.type})${e.verified ? '' : ' [verify spelling]'}`)));
-  const facts = [...n.numerical_facts, ...n.references];
-  add('facts', tr('Facts and References', 'Takwimu na Marejeo'), bullets(facts.map((f) => `${oneLine(f.text)}${f.verified ? '' : ' [verify]'}`)));
-  add('conclusions', tr('Conclusions', 'Hitimisho'), bullets(marked(synthesis.conclusions)));
-  add('actions', tr('Action Points', 'Hatua za Kuchukua'), numbered(marked(synthesis.action_points)));
-  add('open', tr('Unresolved Questions', 'Maswali Yasiyojibiwa'), bullets(marked(synthesis.unresolved_questions)));
-  add('reflection', tr('Questions for Further Reflection (suggested by AI)', 'Maswali ya Kutafakari Zaidi (yaliyopendekezwa na AI)'), bullets(marked(synthesis.reflection_questions)));
+  const overview = [oneLine(root.summary), bullets(root.points.map(oneLine))].filter(Boolean).join('\n\n');
+  add('overview', L.overview, overview);
 
-  for (const u of n.uncertain) toCheck.set(u.text, 'the AI was unsure it was heard correctly');
-  for (const e of n.entities) if (!e.verified) toCheck.set(e.name, 'name not found as written in the recognised speech');
-  add('verify', tr('Items to Verify', 'Mambo ya Kuhakiki'), bullets([...toCheck].map(([k, why]) => `${oneLine(k)}: ${why}`)));
-  if (condensed) add('condensed', tr('About This Summary', 'Kuhusu Muhtasari Huu'), tr('This was a long session. Some overview details were shortened to fit. The detailed notes remain available below.', 'Hiki kilikuwa kipindi kirefu. Baadhi ya maelezo ya muhtasari yalifupishwa. Maelezo ya kina bado yanapatikana hapa chini.'));
+  // Summary by time: the level just below the top of the pyramid, each part with its range.
+  const level = timelineLevel(rootLevel(plan.total));
+  const parts = live.filter((u) => u.level === level).map((u) => {
+    const c = content.get(u.key);
+    const head = `### ${hm(u.start)}-${hm(u.end)}${c.title ? ` · ${oneLine(c.title)}` : ''}`;
+    return [head, oneLine(c.summary), bullets(c.points.map(oneLine))].filter(Boolean).join('\n');
+  });
+  if (parts.length > 1 || level === 1) add('timeline', L.timeline, parts.join('\n\n'));
+
+  // Names and numbers collected from every minute. Flagged ones need checking.
+  const flagged = new Set(l1.flatMap((c) => c.flags || []).map((f) => f.toLowerCase()));
+  const names = unique(l1.flatMap((c) => c.names || []), 80);
+  add('names', L.names, bullets(names.map((n) => `${oneLine(n)}${flagged.has(n.toLowerCase()) ? ` [${L.verifyTag}]` : ''}`)));
+  add('numbers', L.numbers, bullets(unique(l1.flatMap((c) => c.numbers || []), 80).map(oneLine)));
+
+  for (const c of live.map((u) => content.get(u.key))) for (const f of c.flags || []) toCheck.set(f, L.verifyWhy);
+  for (const c of l1) for (const u of c.unclear || []) toCheck.set(u, '?');
+  add('verify', L.verify, bullets([...toCheck].slice(0, 60).map(([k, why]) => (why === '?' ? oneLine(k) : `${oneLine(k)}: ${why}`))));
 
   const guessed = str(synthesis.speaker, 200);
   return {
     speaker: session.speaker || (guessed && checker.supports(guessed) ? guessed : ''),
+    language: lang,
     generated_at: new Date().toISOString(),
     sections,
-    timeline,
   };
 }

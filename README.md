@@ -62,3 +62,25 @@ Google Gemini is supported for both, and Anthropic for the language model. Anoth
 ## Later phases (not built)
 Speaker separation, smarter automatic restructuring, semantic search, document templates, analytics,
 native apps, password reset, scheduled retention.
+
+
+## Version 2
+
+New: professional redesign (light and dark), summary pyramid (1, 3, 10, 30 minutes, 1 hour, 2 hours; each level built from the smaller ones), very simple final summary, English or Kiswahili summaries, sessions up to 2 hours, log export (CSV, JSON, Markdown, text), open registration with plans and honest pricing.
+
+- Existing deployment? Follow **UPGRADE.md**.
+- Costs and how to activate paid plans: **PRICING.md**.
+
+### Update the GitHub repo
+
+```bash
+cd LISTENNOTE-AI
+git init                      # skip if this folder is already a repo
+git add -A
+git commit -m "ListenNote AI v2: redesign, summary pyramid, languages, exports, plans"
+git branch -M main
+git remote add origin https://github.com/YOUR-USER/YOUR-REPO.git
+git push -u origin main       # add --force only if you want to replace the old files
+```
+
+Never commit `.env` (it is in `.gitignore`).

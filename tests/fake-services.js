@@ -2,13 +2,14 @@
 // It checks the app's wiring. It does NOT prove the real services behave the same.
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { SPEECH, ANALYSIS, SYNTHESIS } from './fixtures.js';
+import { SPEECH, MINUTE, MERGED, FINAL } from './fixtures.js';
 
 export function startFakeServices(port = 0) {
-  const tables = { sessions: [], segments: [], preferences: [], usage_events: [] };
+  const tables = { sessions: [], segments: [], preferences: [], usage_events: [], summaries: [], account_plans: [], upgrade_requests: [] };
   const log = { stt: [], llm: [], audio: new Set() };
-  const control = { sttStatus: 200 };
+  const control = { sttStatus: 200, llmStatus: 200, sttText: null };
   const users = { 'token-a': { id: '11111111-1111-4111-8111-111111111111', email: 'a@test.dev' }, 'token-b': { id: '22222222-2222-4222-8222-222222222222', email: 'b@test.dev' }, 'token-x': { id: '33333333-3333-4333-8333-333333333333', email: 'stranger@test.dev' } };
+  const KEYS = { summaries: ['session_id', 'lang', 'level', 'idx'], preferences: ['user_id'], segments: ['session_id', 'seq'] };
 
   const server = http.createServer(async (req, res) => {
     const parts = [];
@@ -26,20 +27,15 @@ export function startFakeServices(port = 0) {
       if (control.sttStatus !== 200) return send(control.sttStatus, { error: 'forced' }, { 'Retry-After': '1' });
       const form = raw.toString('latin1');
       log.stt.push({ bytes: raw.length, header: raw });
-      const text = SPEECH[(log.stt.length - 1) % SPEECH.length];
+      const text = control.sttText ?? SPEECH[(log.stt.length - 1) % SPEECH.length];
       return send(200, form.includes('verbose_json') ? { segments: [{ text, no_speech_prob: 0.01, avg_logprob: -0.2 }, { text: ' Thank you.', no_speech_prob: 0.9, avg_logprob: -1.2 }] } : { text });
     }
     if (p === '/ai/chat/completions') {
+      if (control.llmStatus !== 200) return send(control.llmStatus, { error: 'forced' }, { 'Retry-After': '2' });
       const body = JSON.parse(raw);
       log.llm.push(body);
       const system = body.messages[0].content;
-      const reply = system.includes('final study document') ? SYNTHESIS
-        : system.includes('one short, accurate time-block summary') ? { summary: 'The speaker explains the main point and gives supporting details.' }
-          : structuredClone(ANALYSIS);
-      if (reply.units) {
-        const input = JSON.parse(body.messages[1].content);
-        reply.units[0].segment_ids = input.new_segments.map((s) => s.segment_id);
-      }
+      const reply = system.includes('final take-away page') ? FINAL : system.includes('ONE MINUTE') ? MINUTE : MERGED;
       return send(200, { choices: [{ message: { content: JSON.stringify(reply) } }], usage: { prompt_tokens: 100, completion_tokens: 50 } });
     }
 
@@ -58,17 +54,21 @@ export function startFakeServices(port = 0) {
       return send(200, {});
     }
     const mine = (t) => tables[t].filter((r) => r.user_id === user.id);
-    if (p === '/rest/v1/rpc/usage_last_day') {
+    if (p === '/rest/v1/rpc/usage_last_30_days') {
       const u = mine('usage_events');
       return send(200, [{ audio_seconds: u.reduce((a, r) => a + (r.audio_seconds || 0), 0), llm_calls: u.filter((r) => r.kind === 'llm').length }]);
     }
-    if (p === '/rest/v1/rpc/apply_notes') {
+    if (p === '/rest/v1/rpc/claim_summary_lock') {
       const a = JSON.parse(raw);
       const s = mine('sessions').find((r) => r.id === a.p_session);
-      if (!s || s.notes_version !== a.p_expected_version) return send(200, false);
-      Object.assign(s, { notes: a.p_notes, notes_version: s.notes_version + 1, search_text: a.p_search });
-      mine('segments').filter((r) => r.session_id === s.id && a.p_seqs.includes(r.seq)).forEach((r) => Object.assign(r, { status: 'noted', analysis: a.p_analysis }));
+      if (!s || (s.summary_lock_until && s.summary_lock_until > Date.now())) return send(200, false);
+      s.summary_lock_until = Date.now() + a.p_seconds * 1000;
       return send(200, true);
+    }
+    if (p === '/rest/v1/rpc/release_summary_lock') {
+      const s = mine('sessions').find((r) => r.id === JSON.parse(raw).p_session);
+      if (s) s.summary_lock_until = null;
+      return send(200);
     }
     const table = p.split('/rest/v1/')[1];
     if (!tables[table]) return send(404, {});
@@ -83,8 +83,8 @@ export function startFakeServices(port = 0) {
     });
     let rows = mine(table).filter(match);
     if (req.method === 'GET') {
-      const [col, dir] = (url.searchParams.get('order') || '').split('.');
-      if (col) rows.sort((a, b) => (a[col] > b[col] ? 1 : a[col] < b[col] ? -1 : 0) * (dir === 'desc' ? -1 : 1));
+      const orders = (url.searchParams.get('order') || '').split(',').filter(Boolean).map((o) => o.split('.'));
+      rows.sort((a, b) => { for (const [col, dir] of orders) { const d = (a[col] > b[col] ? 1 : a[col] < b[col] ? -1 : 0) * (dir === 'desc' ? -1 : 1); if (d) return d; } return 0; });
       const off = Number(url.searchParams.get('offset') || 0);
       rows = rows.slice(off, off + Number(url.searchParams.get('limit') || 1000));
       const select = url.searchParams.get('select');
@@ -92,23 +92,32 @@ export function startFakeServices(port = 0) {
       return send(200, rows);
     }
     if (req.method === 'POST') {
-      const row = JSON.parse(raw);
-      if (row.user_id !== user.id) return send(403, {});
-      const keys = url.searchParams.get('on_conflict')?.split(',');
-      const old = keys && tables[table].find((r) => keys.every((k) => r[k] === row[k]));
-      if (old) {
-        if (req.headers.prefer.includes('merge-duplicates')) return send(200, [Object.assign(old, row)]);
-        return send(200, []);
+      const body = JSON.parse(raw);
+      const incoming = Array.isArray(body) ? body : [body];
+      if (incoming.some((r) => r.user_id !== user.id)) return send(403, {});
+      const keys = url.searchParams.get('on_conflict')?.split(',') || KEYS[table];
+      const out = [];
+      for (const row of incoming) {
+        const old = keys && tables[table].find((r) => keys.every((k) => r[k] === row[k]));
+        if (old) {
+          if (req.headers.prefer.includes('merge-duplicates')) out.push(Object.assign(old, row));
+          continue;
+        }
+        const defaults = table === 'sessions' ? { id: randomUUID(), status: 'recording', duration_seconds: 0, summary_language: 'en', summary_lock_until: null, document: null, created_at: new Date().toISOString() }
+          : table === 'upgrade_requests' ? { status: 'pending', created_at: new Date().toISOString() } : {};
+        const made = { ...defaults, ...row };
+        tables[table].push(made);
+        out.push(made);
       }
-      const defaults = table === 'sessions' ? { id: randomUUID(), status: 'recording', duration_seconds: 0, notes: {}, notes_version: 0, document: null, created_at: new Date().toISOString() } : {};
-      const made = { ...defaults, ...row };
-      tables[table].push(made);
-      return send(201, [made]);
+      return send(201, out);
     }
     if (req.method === 'PATCH') { rows.forEach((r) => Object.assign(r, JSON.parse(raw))); return send(200, rows); }
     if (req.method === 'DELETE') {
       tables[table] = tables[table].filter((r) => !rows.includes(r));
-      if (table === 'sessions') tables.segments = tables.segments.filter((s) => !rows.some((r) => r.id === s.session_id));
+      if (table === 'sessions') {
+        tables.segments = tables.segments.filter((s) => !rows.some((r) => r.id === s.session_id));
+        tables.summaries = tables.summaries.filter((s) => !rows.some((r) => r.id === s.session_id));
+      }
       return send(200, rows);
     }
     return send(405, {});
@@ -117,10 +126,10 @@ export function startFakeServices(port = 0) {
   return new Promise((resolve) => server.listen(port, () => {
     const base = `http://127.0.0.1:${server.address().port}`;
     const env = {
-      SUPABASE_URL: base, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test', ALLOWED_EMAILS: 'a@test.dev,b@test.dev',
+      SUPABASE_URL: base, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
       STT_BASE_URL: `${base}/ai`, STT_API_KEY: 'stt-secret-123', STT_MODEL: 'whisper-test',
       LLM_PROVIDER: 'openai', LLM_BASE_URL: `${base}/ai`, LLM_API_KEY: 'llm-secret-456', LLM_MODEL: 'test-model',
     };
-    resolve({ base, env, tables, log, control, close: () => server.close() });
+    resolve({ base, env, tables, log, control, users, close: () => server.close() });
   }));
 }

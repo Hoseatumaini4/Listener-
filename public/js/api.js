@@ -26,6 +26,12 @@ export async function loadConfig() {
   return config;
 }
 export const user = () => auth?.user || null;
+export const appConfig = () => config || {};
+export async function publicPlans() {
+  const res = await fetch('/api/plans');
+  if (!res.ok) throw new ApiError('Could not load the plans.', res.status);
+  return res.json();
+}
 function save(data) {
   auth = data?.access_token ? {
     access_token: data.access_token, refresh_token: data.refresh_token,
